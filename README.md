@@ -1,42 +1,53 @@
-[![Undervisited Radar](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![Rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Gendon1/undervisited-radar-01/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![Reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Gendon1/undervisited-radar-01/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-
 # Undervisited Radar — Rank the Next Roblox Breakout
 
-`main.py` (Python 3.13, stdlib only) reads a snapshot (`/input/<id>.in`,
-240–340 games) and writes the ≤10 eligible games (`visits` < 25,000) most
-likely to pass 100,000 visits within 30 days (`/output/<id>.out`).
+[![make.fun](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Gendon1/undervisited-radar-01/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Gendon1/undervisited-radar-01/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 
-## Method
+https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4
 
-Logistic regression on 17 per-game features, fitted on the 12 public
-practice snapshots: log-slopes of daily visits over 14/7/5/3 days, recent
-level, acceleration, fresh highs, staying power (favorites ratio × session
-length), launch newness, and headroom to the 100k threshold. A week-level
-gate abstains with an empty list when the platform drifts down hard
-(median log-slope of established games < −0.016 and <50% of eligible games
-growing) — that is the only way to pass the two no-breakout weeks.
+A single-file Python program (`main.py`, stdlib only) that reads a Roblox
+snapshot from `/input/<id>.in` and writes its ranking to `/output/<id>.out`.
 
-## Validation (honest, leave-one-week-out)
+## How it works
 
-On the 9 breakout practice weeks, holding one week out at a time, with
-the official DCG scorer: **mean score 0.549, 4/9 weeks ≥ the 0.6 bar,
-7/9 ≥ 0.4, 8/9 ≥ 0.2**. All 3 no-breakout weeks abstain correctly
-(score 1.0 each). On the public dev set (official checker) the entry
-scores **92/100 points** — ex1 4/4, 8 of 9 breakout weeks pass, all 3
-no-breakout weeks pass; only quiet week p01 fails (0.23).
+One logistic-regression model scores every eligible game (`visits < 25,000`)
+from 17 features and returns the top 10 games with probability ≥ 0.30,
+most confident first. The features:
 
-Known ceiling: a few breakouts are flat at the snapshot and ignite only
-afterwards, which nothing in the snapshot shows. The model does not claim
-to catch those.
+- log-slopes of daily visits over 14 / 7 / 5 / 3 days (exponential growth,
+  not linear), plus recent level (mean of the last 3 days, last day)
+- acceleration (short-window slope minus 14-day slope)
+- fresh high (last day vs the previous max)
+- staying power: favorites-ratio × average session, and each factor alone
+- launch flag (released ≤ 5 days ago) and launch × level
+- headroom to 100,000 visits and a need ratio (extrapolated 30-day visits
+  divided by the gap to 100,000)
+- growth consistency (share of day-to-day rises in the last 7 days)
+
+A week-level gate abstains with an empty list when the platform looks
+dead: the median 14-day log-slope of established games (≥ 25,000 visits)
+is below −0.016 **and** fewer than 55% of eligible games are growing.
+Only an empty list passes a week with no breakout.
+
+## Validation (honest numbers, practice snapshots in the kit)
+
+- Fit on the 9 breakout practice weeks (68 breakouts vs 1,657
+  non-breakouts). Leave-one-week-out mean DCG score **0.433** at
+  threshold 0.30, top 10.
+- The gate abstains on all 3 no-breakout practice weeks (p10–p12) and on
+  none of the 9 breakout weeks.
+- Known limits: some breakouts are flat games that explode with nothing
+  in the snapshot pointing at them — no model can catch those, so even a
+  good model only passes part of the weeks. The p01 quiet week scores 0
+  in validation; its two breakouts rank 11th and 18th.
 
 ## Run
 
 ```sh
-python3 main.py /input /output   # or: python3 main.py (defaults /input /output)
+python3 main.py            # processes every /input/*.in -> /output/*.out
+python3 main.py in.json out.json   # single case
 ```
 
-Deterministic: no randomness, no clock, no network. Runs in ~0.1 s per case.
-
-[Undervisited Radar bounty](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+Deterministic: two runs produce byte-identical output. Runs in ~0.07 s
+per case, far under the 2 s cap. No network, no randomness.
